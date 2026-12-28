@@ -29,6 +29,9 @@ jobs:
       - name: Core research, local-auth, scheduler, and archive SSRF unit tests
         run: node --test optional/quality-audit/test-core-research-and-security.mjs
 
+      - name: Isolated virtual keyboard, mouse, and audio unit tests
+        run: node --test optional/quality-audit/test-isolated-io.mjs
+
       - name: Standalone package install, CLI version check, and PR #162 relay liveness tests
         run: |
           mkdir -p /tmp/vibe-standalone/dist
@@ -78,6 +81,7 @@ jobs:
           node --test optional/quality-audit/test-overlay-invariants.mjs
           node --test optional/quality-audit/test-tab-ledger-and-igpu.mjs
           node --test optional/quality-audit/test-core-research-and-security.mjs
+          node --test optional/quality-audit/test-isolated-io.mjs
 
       - name: OAuth Gateway policy tests on Windows
         working-directory: optional/cloudflare-oauth-gateway

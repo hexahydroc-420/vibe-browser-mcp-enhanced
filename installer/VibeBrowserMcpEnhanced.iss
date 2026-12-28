@@ -63,6 +63,7 @@ Name: "desktopicon"; Description: "{cm:TaskDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "..\overlay\dist\*"; DestDir: "{app}\overlay\dist"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\overlay\extension-isolated-io\*"; DestDir: "{app}\overlay\extension-isolated-io"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\scripts\*"; DestDir: "{app}\scripts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\optional\*"; DestDir: "{app}\optional"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "node_modules\*,dist\*"
 Source: "..\package.json"; DestDir: "{app}"; Flags: ignoreversion

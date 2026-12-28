@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "vibe-browser": {
+      "url": "https://vibe-mcp.example.com/mcp"
+    }
+  }
+}

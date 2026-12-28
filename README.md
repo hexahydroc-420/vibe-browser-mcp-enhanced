@@ -26,6 +26,7 @@ All core capabilities—multi-engine background search, lossless long-document H
     - `tab-ledger.mjs` (`McpTabLedger`): Fail-closed ownership tracking for `new_page` background tabs with automatic TTL (20m) and LRU (max 6 open) cleanup, permanent hand-off protection when a tab becomes `[ACTIVE]` or receives `switch_to_page`, and crash/restart persistence (`VIBE_TAB_LEDGER_*`).
     - `multi-search-server.mjs`: Automatically closes hidden AI-owned search tabs redirected to known challenge pages (e.g. Google `/sorry/index`) so zombie tabs do not accumulate.
     - `adaptive-concurrency.mjs` & `scripts/Set-VibeBackgroundPriority.ps1`: Monitors integrated GPU (iGPU) 3D engine & VRAM pressure alongside dGPU (`igpu_pressure` -> `browser: 1`) and lowers background AI browser processes to `BelowNormal` (Priority 6) so primary browser audio (`audiodg.exe` / Chrome `AudioService`) is never preempted.
+  - **Isolated Virtual Keyboard, Mouse & Audio (`overlay/extension-isolated-io/`)**: Ships the four Apache-2.0 extension overlay modules (`isolated-io.mjs`, `isolated-dom.mjs`, `isolated-audio.mjs`, `isolated-stream.mjs`) backing `virtual_input` and `virtual_audio`. Performs background-only virtual mouse, keyboard, touch, wheel, and per-sequence virtual clipboard input (both `dom` isolated-world and `cdp` trusted-event engines) without moving the OS cursor or touching OS keys/clipboard, plus muted background audio extraction. Deploy via `scripts/Install-IsolatedIoOverlay.ps1` (upstream extension binaries are not bundled).
   - **Resilient Relay & Session Management**: Conservative reconnect/recovery, deterministic `tools/list` sorting, tab scheduler lanes, and upstream PR #162 remote relay liveness contracts (`extension_reconnecting` 10s grace window, `unknown_session`/close `4004` decoding, structured `RelayRequestError.errorCode`, and 3s dispatcher-path `probeExtensionResponsive()` / `measureExtensionState()`).
 
 ---
@@ -34,12 +35,15 @@ All core capabilities—multi-engine background search, lossless long-document H
 
 ```text
 vibe-browser-mcp-enhanced/
-├── overlay/dist/                          # Enhanced/patched modules applied on top of @vibebrowser/mcp@0.3.6
+├── overlay/
+│   ├── dist/                              # Standalone enhanced/patched modules derived from @vibebrowser/mcp@0.3.6
+│   └── extension-isolated-io/             # Virtual keyboard, mouse, touch & audio overlay modules (isolated-*.mjs)
 ├── installer/
 │   ├── VibeBrowserMcpEnhanced.iss         # Inno Setup 7 bilingual (EN/JA) per-user Windows GUI installer script
 │   └── Build-Installer.ps1                # Compiles VibeBrowserMcpEnhanced-Setup-0.3.6.exe + SHA256SUMS.txt
 ├── scripts/
-│   ├── install-overlay.ps1                # One-command Windows CLI installer (installs upstream + applies overlay)
+│   ├── install-overlay.ps1                # One-command Windows CLI installer (standalone package or legacy overlay)
+│   ├── Install-IsolatedIoOverlay.ps1      # Copies & SHA-256 verifies isolated-*.mjs into an unpacked extension dir
 │   ├── Start-LocalHttpMcp.ps1             # Local self-hosted Streamable HTTP MCP launcher (127.0.0.1:8788/mcp)
 │   ├── Set-VibeBackgroundPriority.ps1     # Lowers dedicated AI browser priority to BelowNormal (audio protection)
 │   ├── Check-VibeLocalHealth.mjs          # Portable local HTTP MCP & archive/budget capability probe
@@ -95,8 +99,20 @@ The MCP endpoint is now available locally at:
 http://127.0.0.1:8788/mcp
 ```
 
-### 3. Connect Your MCP Client
-Copy `optional/remote-mcp-addons/mcp_config.selfhosted.example.json` into your MCP client configuration:
+### 3. Connect Your MCP Client (Recommended: Remote MCP for Codex + ChatGPT)
+> **Why Remote MCP is the Recommended Final Setup**: Registering a **local MCP** endpoint (`http://127.0.0.1:8788/mcp`) in **Codex** works only on that local PC and becomes **unavailable when switching to ChatGPT** (web/mobile/cross-surface). After verifying your local server in Step 2, publish a **Remote MCP endpoint** (see [Section B below](#b-recommended-final-architecture-remote-mcp-via-cloudflare-tunnel--oauth-gateway)) and register that **same Remote MCP URL** in both **ChatGPT** and **Codex**.
+
+- **Recommended (cross-surface Codex + ChatGPT)** — see `optional/remote-mcp-addons/mcp_config.remote.example.json`:
+```json
+{
+  "mcpServers": {
+    "vibe-browser": {
+      "url": "https://vibe-mcp.example.com/mcp"
+    }
+  }
+}
+```
+- **Local-only / initial verification** — see `optional/remote-mcp-addons/mcp_config.selfhosted.example.json`:
 ```json
 {
   "mcpServers": {
@@ -131,6 +147,7 @@ Run the bundled unit tests and health checks locally (also enforced by GitHub Ac
 node --test .\optional\quality-audit\test-overlay-invariants.mjs
 node --test .\optional\quality-audit\test-tab-ledger-and-igpu.mjs
 node --test .\optional\quality-audit\test-core-research-and-security.mjs
+node --test .\optional\quality-audit\test-isolated-io.mjs
 node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
 node .\scripts\Check-VibeLocalHealth.mjs
 ```
@@ -148,11 +165,13 @@ If you want to accelerate initial public web search and avoid opening local brow
 
 See [`optional/remote-mcp-addons/mcp_config.with-addons.example.json`](./optional/remote-mcp-addons/mcp_config.with-addons.example.json) and [`optional/remote-mcp-addons/vibe-browser-research-SKILL.md`](./optional/remote-mcp-addons/vibe-browser-research-SKILL.md).
 
-### B. Remote Access via Cloudflare Tunnel & OAuth Gateway
-To access your self-hosted PC from remote/mobile clients:
+### B. Recommended Final Architecture: Remote MCP via Cloudflare Tunnel & OAuth Gateway
+Publishing your self-hosted server as a **Remote MCP endpoint** is the **recommended final configuration**, especially if you use both **Codex** and **ChatGPT** (registering a local MCP in Codex leaves Vibe Browser unavailable when switching to ChatGPT).
+
 1. Expose `http://127.0.0.1:8788` through a private **Cloudflare Tunnel** protected by **Cloudflare Access**.
-2. Optionally deploy [`optional/cloudflare-oauth-gateway/`](./optional/cloudflare-oauth-gateway/) (copy `wrangler.jsonc.example` to `wrangler.jsonc`, replace placeholder domains/KV ID, and set `UPSTREAM_CLIENT_ID`, `UPSTREAM_CLIENT_SECRET`, `AUTH_APP_AUD` via `wrangler secret put`).
+2. Deploy [`optional/cloudflare-oauth-gateway/`](./optional/cloudflare-oauth-gateway/) (copy `wrangler.jsonc.example` to `wrangler.jsonc`, replace placeholder domains/KV ID, and set `UPSTREAM_CLIENT_ID`, `UPSTREAM_CLIENT_SECRET`, `AUTH_APP_AUD` via `wrangler secret put`).
 3. If using a Cloudflare Zero Trust MCP Portal, consider setting `access_token_lifetime` to `24h` and `session_duration` to `730h` to avoid frequent OAuth re-authentication prompts.
+4. Register the **same Remote MCP URL** (e.g., `https://vibe-mcp.example.com/mcp`, see `optional/remote-mcp-addons/mcp_config.remote.example.json`) in **ChatGPT**, **Codex**, and any other remote/mobile MCP client.
 
 ---
 

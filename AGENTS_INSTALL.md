@@ -166,8 +166,20 @@ node "$scriptsDir\Check-VibeLocalHealth.mjs"
 - `Test-VibeHttpHealth.mjs`: `ready`
 - `Check-VibeLocalHealth.mjs`: HTTP MCP reachable on `127.0.0.1:8788/mcp`, `ext=true`, tools catalog populated.
 
-### 6. Register MCP Client Config
-Add to the user's MCP client configuration (exact config file location depends on the client — check client docs if unsure):
+### 6. Register MCP Client Config (Recommended Final Setup: Remote MCP)
+> **Cross-Surface Important Note (Codex vs. ChatGPT)**: Registering a **local MCP** URL (`http://127.0.0.1:8788/mcp`) in **Codex** only works locally inside Codex and becomes **unavailable when switching to ChatGPT**. Therefore, after verifying local health, **publishing a Remote MCP endpoint** (Cloudflare Tunnel + Cloudflare Access + `optional/cloudflare-oauth-gateway/` or Zero Trust MCP Portal) and registering that **same Remote MCP URL** in both **ChatGPT** and **Codex** is the **recommended final configuration**.
+
+- **Recommended (Remote MCP for ChatGPT + Codex — see `optional/remote-mcp-addons/mcp_config.remote.example.json`)**:
+```json
+{
+  "mcpServers": {
+    "vibe-browser": {
+      "url": "https://vibe-mcp.example.com/mcp"
+    }
+  }
+}
+```
+- **Local-only / initial verification (see `optional/remote-mcp-addons/mcp_config.selfhosted.example.json`)**:
 ```json
 {
   "mcpServers": {
@@ -177,6 +189,14 @@ Add to the user's MCP client configuration (exact config file location depends o
   }
 }
 ```
+
+### 6B. Virtual Keyboard, Mouse & Audio Overlay (`overlay/extension-isolated-io/`)
+If deploying the isolated virtual keyboard/mouse/audio modules (`isolated-io.mjs`, `isolated-dom.mjs`, `isolated-audio.mjs`, `isolated-stream.mjs`) into an unpacked extension build:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$repoDir\scripts\Install-IsolatedIoOverlay.ps1" `
+  -ExtensionDir "C:\path\to\unpacked-vibe-extension"
+```
+This copies and SHA-256 verifies all four modules and writes `isolated-io-manifest.json` without overwriting upstream `background.js`.
 
 ### 7. Optional Post-Install Hardening (Windows)
 - **Audio protection for primary browser**: Run `scripts\Set-VibeBackgroundPriority.ps1` to lower dedicated AI browser processes (`Edge Beta`) to `BelowNormal` (Priority 6).
