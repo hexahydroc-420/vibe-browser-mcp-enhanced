@@ -26,6 +26,7 @@
     - `tab-ledger.mjs`（`McpTabLedger`）: `new_page` 由来のバックグラウンド調査タブだけを厳密追跡（Fail-Closed）し、無操作 TTL（既定 20 分）・上限 LRU（既定 6 タブ）で自動クローズ。ユーザーがアクティブ化（`[ACTIVE]`）または `switch_to_page` したタブは自動的にユーザー所有へ永久昇格し保護（再起動耐性あり、`VIBE_TAB_LEDGER_*` で調整可）。
     - `multi-search-server.mjs`: バックグラウンド検索タブが Google `/sorry/index` 等の既知チャレンジ画面へ遷移しても未アクティブのまま安全に自動クローズし、ゾンビタブ残留を防止。
     - `adaptive-concurrency.mjs` / `scripts/Set-VibeBackgroundPriority.ps1`: dGPU に加え内蔵 GPU（AMD iGPU 等）の 3D エンジン・VRAM 逼迫を検知してブラウザ並列度を自動制限（`igpu_pressure`）し、裏方ブラウザのプロセス優先度を `BelowNormal`（Priority 6）へ降格することでメインブラウザの再生音声途切れを防止。
+  - **分離仮想キーボード・仮想マウス・音声モジュール (`overlay/extension-isolated-io/`)**: `virtual_input` および `virtual_audio` のバックエンドとなる Apache-2.0 モジュール 4 点（`isolated-io.mjs`, `isolated-dom.mjs`, `isolated-audio.mjs`, `isolated-stream.mjs`）を同梱。OS のカーソル・キーボード・クリップボードに一切触れず、AI 作成バックグラウンドタブのみで仮想マウス・仮想キーボード・タッチ・ホイール・シーケンス内仮想クリップボード（`dom` 分離ワールド / `cdp` 信頼済みイベント両対応）およびミュート済み音声抽出を実行します。展開済み拡張機能への配置は `scripts/Install-IsolatedIoOverlay.ps1` を使用してください（公式拡張機能本体は非同梱）。
   - **接続安定化**: リレー再接続耐性、決定的な `tools/list` ソート、タブスケジューラのレーン分離に加え、上流 PR #162 のリモートリレー生存監視契約（`extension_reconnecting` 10 秒猶予待機・`unknown_session`/4004 切断判別・`RelayRequestError.errorCode` 保持・3 秒ディスパッチャ経路 `probeExtensionResponsive()` / `measureExtensionState()`）を統合。
 
 ---
@@ -34,12 +35,15 @@
 
 ```text
 vibe-browser-mcp-enhanced/
-├── overlay/dist/                          # @vibebrowser/mcp@0.3.6 に上書きする拡張・改良モジュール群
+├── overlay/
+│   ├── dist/                              # @vibebrowser/mcp@0.3.6 由来の独立拡張・改良モジュール群
+│   └── extension-isolated-io/             # 仮想キーボード・仮想マウス・タッチ・音声モジュール（isolated-*.mjs）
 ├── installer/
 │   ├── VibeBrowserMcpEnhanced.iss         # Inno Setup 7 製 Windows GUI インストーラー定義（日本語/英語・管理者権限不要）
 │   └── Build-Installer.ps1                # VibeBrowserMcpEnhanced-Setup-0.3.6.exe と SHA256SUMS.txt を生成
 ├── scripts/
-│   ├── install-overlay.ps1                # Windows 向けワンコマンド CLI 導入スクリプト（上流導入＋オーバーレイ適用）
+│   ├── install-overlay.ps1                # Windows 向けワンコマンド CLI 導入スクリプト（独立パッケージ/互換オーバーレイ）
+│   ├── Install-IsolatedIoOverlay.ps1      # 展開済み拡張機能へ isolated-*.mjs を配置＆SHA-256 検証
 │   ├── Start-LocalHttpMcp.ps1             # ローカル Streamable HTTP MCP 起動スクリプト（127.0.0.1:8788/mcp）
 │   ├── Set-VibeBackgroundPriority.ps1     # 裏方ブラウザ優先度を BelowNormal へ降格（メイン音声途切れ防止）
 │   ├── Check-VibeLocalHealth.mjs          # ローカル HTTP MCP・アーカイブ・予算機能疎通プローブ
@@ -95,8 +99,20 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Start-LocalHttpMcp.ps1
 http://127.0.0.1:8788/mcp
 ```
 
-### 3. MCP クライアントから接続
-`optional/remote-mcp-addons/mcp_config.selfhosted.example.json` を参考に、MCP クライアント設定へ追加します。
+### 3. MCP クライアントから接続（推奨最終構成：リモート MCP の発行）
+> **なぜリモート MCP 運用を推奨するか**: **Codex** にローカル MCP（`http://127.0.0.1:8788/mcp`）で登録すると、その PC 上の Codex からは利用できても、**ChatGPT へ切り替えた際に利用できなくなります**。ローカル疎通確認（手順 1〜2）を終えたら、最終的には [セクション B（Cloudflare Tunnel / OAuth Gateway）](#b-推奨最終構成cloudflare-tunnel--oauth-gateway-によるリモート-mcp-発行) で **リモート MCP を発行し、ChatGPT・Codex の双方に同一のリモート MCP URL を登録する運用** を推奨します。
+
+- **推奨（ChatGPT / Codex 共通のリモート MCP 構成）** — `optional/remote-mcp-addons/mcp_config.remote.example.json`:
+```json
+{
+  "mcpServers": {
+    "vibe-browser": {
+      "url": "https://vibe-mcp.example.com/mcp"
+    }
+  }
+}
+```
+- **ローカル単体・初回疎通確認用** — `optional/remote-mcp-addons/mcp_config.selfhosted.example.json`:
 ```json
 {
   "mcpServers": {
@@ -131,6 +147,7 @@ http://127.0.0.1:8788/mcp
 node --test .\optional\quality-audit\test-overlay-invariants.mjs
 node --test .\optional\quality-audit\test-tab-ledger-and-igpu.mjs
 node --test .\optional\quality-audit\test-core-research-and-security.mjs
+node --test .\optional\quality-audit\test-isolated-io.mjs
 node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
 node .\scripts\Check-VibeLocalHealth.mjs
 ```
@@ -148,11 +165,13 @@ node .\scripts\Check-VibeLocalHealth.mjs
 
 設定例は [`optional/remote-mcp-addons/mcp_config.with-addons.example.json`](./optional/remote-mcp-addons/mcp_config.with-addons.example.json) および [`optional/remote-mcp-addons/vibe-browser-research-SKILL.md`](./optional/remote-mcp-addons/vibe-browser-research-SKILL.md) を参照してください。
 
-### B. Cloudflare Tunnel / OAuth Gateway によるリモート接続
-外出先やモバイル等から自宅 PC の Vibe Browser を利用したい場合：
+### B. 推奨最終構成：Cloudflare Tunnel / OAuth Gateway によるリモート MCP 発行
+自宅 PC で稼働する Vibe Browser MCP を **リモート MCP** として発行する構成を推奨します。Codex にローカル MCP で登録した場合、ChatGPT（Web / モバイル等）に切り替えた際に利用できなくなるため、同一のリモート URL で両クライアントから接続できるようにするのが最適です。
+
 1. `http://127.0.0.1:8788` をプライベートな **Cloudflare Tunnel**＋**Cloudflare Access** で保護して公開します。
-2. 必要に応じて [`optional/cloudflare-oauth-gateway/`](./optional/cloudflare-oauth-gateway/) をデプロイします（`wrangler.jsonc.example` を `wrangler.jsonc` にコピーし、ドメイン・KV ID を自身の値へ置換、`UPSTREAM_CLIENT_ID` / `UPSTREAM_CLIENT_SECRET` / `AUTH_APP_AUD` を `wrangler secret put` で設定）。
+2. [`optional/cloudflare-oauth-gateway/`](./optional/cloudflare-oauth-gateway/) をデプロイします（`wrangler.jsonc.example` を `wrangler.jsonc` にコピーし、ドメイン・KV ID を自身の値へ置換、`UPSTREAM_CLIENT_ID` / `UPSTREAM_CLIENT_SECRET` / `AUTH_APP_AUD` を `wrangler secret put` で設定）。
 3. Cloudflare Zero Trust MCP Portal を使う場合、Access アプリの `access_token_lifetime` を `24h`、`session_duration` を `730h` 程度に延長しておくと再認証の発生頻度を抑えられます。
+4. 発行した **同一のリモート MCP URL**（例: `https://vibe-mcp.example.com/mcp`、`optional/remote-mcp-addons/mcp_config.remote.example.json` 参照）を **ChatGPT**・**Codex**・モバイル等の各クライアントへ登録します。
 
 ---
 
