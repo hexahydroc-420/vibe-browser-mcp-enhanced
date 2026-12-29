@@ -522,9 +522,14 @@ export function createToolDispatcher({
 
       case 'evaluate_script': {
         const pageId = await getTargetTabId(args);
+        const expr = args.script != null && String(args.script).trim().length > 0
+          ? String(args.script)
+          : (typeof args.function === 'string' && args.function.trim().length > 0
+            ? `(${args.function})()`
+            : '');
         const res = await withCdp(pageId, () =>
           cdp.send(pageId, 'Runtime.evaluate', {
-            expression: String(args.script || ''),
+            expression: expr,
             awaitPromise: true,
             returnByValue: true,
           })

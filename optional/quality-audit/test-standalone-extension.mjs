@@ -270,3 +270,45 @@ test('createRelayClient performs full WebSocket handshake, pong version tracking
     await new Promise((resolve) => wss.close(resolve));
   }
 });
+
+test('extension/background.js named imports match actual module exports', async () => {
+  const bgSrc = fs.readFileSync(path.join(EXT_DIR, 'background.js'), 'utf8');
+  const importRe = /^import\s+\{([^}]+)\}\s+from\s+['"](\.[^'"]+)['"];?/gm;
+  let match;
+  let checked = 0;
+  while ((match = importRe.exec(bgSrc)) !== null) {
+    const specifiers = match[1]
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => s.split(/\s+as\s+/)[0].trim());
+    const targetPath = path.join(EXT_DIR, match[2]);
+    const mod = await import(pathToFileURL(targetPath).href);
+    for (const name of specifiers) {
+      assert.ok(
+        Object.prototype.hasOwnProperty.call(mod, name),
+        `background.js imports missing export "${name}" from ${match[2]}`
+      );
+      checked++;
+    }
+  }
+  assert.ok(checked >= 5, `expected >= 5 named imports checked, got ${checked}`);
+});
+
+test('evaluate_script supports upstream function parameter fallback', async () => {
+  const { dispatcher, cdpEvents } = makeMockEnv();
+  const res = await dispatcher.callTool('evaluate_script', {
+    tabId: 1,
+    function: '() => ({ ok: true })',
+  });
+  assert.equal(res.isError, undefined);
+  const evalCall = cdpEvents.find((e) => e[1] === 'Runtime.evaluate');
+  assert.ok(evalCall, 'Runtime.evaluate was called');
+  assert.equal(evalCall[2].expression, '(() => ({ ok: true }))()');
+});
+
+test('overlay/dist/server.js guards null dexterSchema in catalogSources and CallTool handler', () => {
+  const serverSrc = fs.readFileSync(path.join(REPO_ROOT, 'overlay', 'dist', 'server.js'), 'utf8');
+  assert.match(serverSrc, /const local=\[[^\]]*dexterSchema[^\]]*\]\.filter\(Boolean\)/);
+  assert.doesNotMatch(serverSrc, /if\(name===dexterSchema\.name/);
+});

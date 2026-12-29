@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import WebSocket from 'ws';
 import { captureJson, extractRows, validateCapture, searchRows, matchesOperation } from './frame-json-recovery.js';
 
-const DEFAULT_PROFILE=path.join(process.env.LOCALAPPDATA||'', 'Microsoft','Edge Beta','User Data');
+const DEFAULT_PROFILE=process.env.VIBE_FRAME_PROFILE||path.join(process.env.LOCALAPPDATA||'', 'Microsoft','Edge Beta','User Data');
 const norm=s=>String(s||'').toLowerCase().replace(/-/g,'_');
 const sameBase=(a,b)=>{try{const x=new URL(a),y=new URL(b);return x.origin===y.origin&&x.pathname===y.pathname;}catch{return a===b;}};
 const textOf=r=>r?.content?.filter(x=>x.type==='text').map(x=>x.text).join('\n')||'';
