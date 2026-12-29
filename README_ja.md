@@ -10,6 +10,7 @@
 
 ## 上流 `@vibebrowser/mcp` からの主な拡張点
 
+- **独立 Apache-2.0 コンパニオン拡張機能 (`extension/`)**: 導入時に公式 Chrome Web Store 版を先に入れる必要はなくなりました。ローカルリレー接続（`ws://127.0.0.1:19889`）・基本ブラウザ/CDP操作・**仮想キーボード／マウス（`virtual_input`）**・**仮想音声（`virtual_audio`）**・**Tab Lifecycle v2**・設定画面（`settings.html`）を備えたクリーンな MV3 拡張機能（`Vibe Browser MCP Enhanced`）をリポジトリ・インストーラー・Release ZIP に同梱しています。`edge://extensions` または `chrome://extensions` のデベロッパーモードから「パッケージ化されていない拡張機能を読み込む」でそのまま導入できます（既存の公式拡張機能も引き続きプロトコル互換で利用可能）。
 - **PC セルフホスト完結（外部クラウド不要）**:
   - **ウェブアーカイブ機能群 (`research_archive_lookup`, `research_archive_read`, `research_archive_diff`, `research_archive_local`)**: Arquivo.pt（`textsearch`＋長期消滅ページ向け CDX `status:200` 救済）・Wayback Machine CDX・Common Crawl Index（サーキットブレーカー付き）・Megalodon・Ghostarchive を並列キャッシュ探索。マルチプロバイダ自動フェイルオーバー・リダイレクト遷移先毎の DNS SSRF 検証（`redirect: 'manual'`）・Common Crawl WARC バイトレンジ展開・BM25/`offset` ページネーション・Lv.2 実ブラウザ描画エスカレーション（CAPTCHA 時は自動突破せず安全停止）・O(n log n) Patience 差分比較（`after: "live"` 対応）・ローカル MHTML 省メモリ索引/全文検索/保存（`VIBE_ARCHIVE_DIR`、任意の Wayback SPN2 は `IA_ACCESS_KEY`/`IA_SECRET_KEY`）。
   - `research_efficient_read`: 1〜12 URL をタブ起動なしで匿名 HTTP 読込（DNS 固定・BM25 抜粋・`offset` + `matchMode` (`excerpt` | `section` | `slice`) による長文ロスレス読込・`archiveFallback: true` リンク切れ自動救済・YouTube バンドル対応）。
@@ -35,6 +36,15 @@
 
 ```text
 vibe-browser-mcp-enhanced/
+├── extension/                             # 独立 Apache-2.0 MV3 コンパニオン拡張機能（そのまま展開読み込み可）
+│   ├── manifest.json                      # クリーン MV3 マニフェスト（公式 key・oauth2・新規タブ上書きなし）
+│   ├── background.js                      # リレー接続・ツール実行・CDPリース・ライフサイクルv2統合 SW
+│   ├── relay-client.mjs                   # ローカル WebSocket リレークライアント（heartbeat・重複排除・再接続）
+│   ├── tools-core.mjs                     # 基本 MCP ツール＋virtual_input＋virtual_audio ディスパッチャー
+│   ├── settings.html / settings.js        # 設定画面（リレー状態確認＋任意の HTTP MCP 設定連携）
+│   ├── isolated-*.mjs                     # 仮想キーボード・仮想マウス・タッチ・ホイール・クリップボード・音声
+│   ├── vibe-tab-lifecycle.mjs / guard.js  # タブライフサイクル v2・入力保護ガード
+│   └── assets/                            # 生成 PNG アイコン（16/48/128）
 ├── overlay/
 │   ├── dist/                              # @vibebrowser/mcp@0.3.6 由来の独立拡張・改良モジュール群
 │   └── extension-isolated-io/             # 仮想キーボード・仮想マウス・タッチ・音声モジュール（isolated-*.mjs）
@@ -72,14 +82,15 @@ vibe-browser-mcp-enhanced/
 
 ### 前提環境
 - **Node.js 20 以上**
-- **Chromium 系ブラウザ**（Microsoft Edge / Edge Beta / Chrome）に Vibe Browser 拡張機能を導入し、ローカルリレーへ接続済みであること
+- **Chromium 系ブラウザ**（Microsoft Edge / Edge Beta / Chrome）。**公式 Chrome Web Store 版拡張機能の事前導入は不要** です。同梱の独立 `extension/` をデベロッパーモードから直接読み込めます。
 - *（任意・メディア/PDF/OCR 利用時）* `ffmpeg` / `ffprobe` / `python` が `PATH` にあること（または環境変数で指定）
 
 ### 1. インストール
 
 #### 方法 A：Windows GUI インストーラー（新規導入におすすめ）
 1. [GitHub Releases](https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced/releases) から `VibeBrowserMcpEnhanced-Setup-0.3.6.exe` をダウンロードします（必要に応じて `SHA256SUMS.txt` でハッシュ照合）。
-2. インストーラーを実行します（管理者権限不要・`%LOCALAPPDATA%\vibe-browser-mcp-enhanced` へ導入し、上流 `@vibebrowser/mcp@0.3.6` 導入＋オーバーレイ適用・スタートメニュー登録・公式拡張機能ページへの 1 クリック誘導まで自動で行います）。
+2. インストーラーを実行します（管理者権限不要・`%LOCALAPPDATA%\vibe-browser-mcp-enhanced` へランタイムと独立拡張機能 `extension\` を導入し、スタートメニュー登録・拡張フォルダ表示まで自動で行います）。
+3. `edge://extensions`（または `chrome://extensions`）で **デベロッパー モード** をオン → **パッケージ化されていない拡張機能を読み込む** → `%LOCALAPPDATA%\vibe-browser-mcp-enhanced\extension` を選択します。（Release から `VibeBrowserMcpEnhanced-Extension-0.3.6.zip` を単体取得して展開しても構いません。）
    - ※未署名の個人 OSS ビルドのため、初回起動時に Windows SmartScreen 警告が出る場合があります（`詳細情報` → `実行` で進めるか、Inno Setup 6/7 を使って `.\installer\Build-Installer.ps1` でソースから自前ビルドできます）。
 
 #### 方法 B：ソースからの CLI 導入
@@ -148,6 +159,7 @@ node --test .\optional\quality-audit\test-overlay-invariants.mjs
 node --test .\optional\quality-audit\test-tab-ledger-and-igpu.mjs
 node --test .\optional\quality-audit\test-core-research-and-security.mjs
 node --test .\optional\quality-audit\test-isolated-io.mjs
+node --test .\optional\quality-audit\test-standalone-extension.mjs
 node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
 node .\scripts\Check-VibeLocalHealth.mjs
 ```
@@ -194,4 +206,4 @@ node .\scripts\Check-VibeLocalHealth.mjs
 上流 `@vibebrowser/mcp` に合わせ、**Apache-2.0** ライセンスで公開しています（[`LICENSE`](./LICENSE) を参照）。
 
 - **作者への事前確認・連絡は一切不要です**: Apache-2.0 の標準条件（著作権表示・LICENSE 同梱・変更点の明記）を満たす限り、フォーク・再改造・再配布・商用利用・独自ビルドの公開などを自由に行っていただいて構いません。
-- **公式拡張機能本体について**: Chrome Web Store 等で配布されている公式 Vibe Browser 拡張機能本体は上流の配布規約・ライセンスに従うため、本リポジトリには同梱・再配布していません。
+- **同梱の独立拡張機能 (`extension/`) について**: 本リポジトリに再パッケージした MV3 拡張機能は 100% Apache-2.0 であり、公式拡張機能の独自バイナリ（`AiAgent.js`・`chat.js` 等）は一切含んでいません。公式 Chrome Web Store 版拡張機能は任意利用（プロトコル互換）となり、上流の規約・ライセンスに従います。

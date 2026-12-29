@@ -10,6 +10,7 @@ All core capabilities—multi-engine background search, lossless long-document H
 
 ## Key Enhancements Over Upstream `@vibebrowser/mcp`
 
+- **Standalone Apache-2.0 Companion Extension (`extension/`)**: No need to install the official Chrome Web Store extension first. Ships a clean-room MV3 Chromium extension (`Vibe Browser MCP Enhanced`) with built-in local relay client (`ws://127.0.0.1:19889`), core browser/CDP tools, **virtual keyboard & mouse (`virtual_input`)**, **virtual audio (`virtual_audio`)**, **Tab Lifecycle v2**, and an options UI (`settings.html`). Load `%LOCALAPPDATA%\vibe-browser-mcp-enhanced\extension` (or `VibeBrowserMcpEnhanced-Extension-0.3.6.zip`) via Developer Mode -> **Load unpacked**. (The official extension also remains protocol-compatible if already installed.)
 - **Self-Hosted PC Core (Zero Cloud Dependencies)**:
   - **Web Archive Suite (`research_archive_lookup`, `research_archive_read`, `research_archive_diff`, `research_archive_local`)**: Parallel cached discovery across Arquivo.pt (`textsearch` + CDX `status:200` dead-link rescue), Wayback Machine CDX, Common Crawl Index (circuit-breaker cooldown), Megalodon, and Ghostarchive; multi-provider failover replay with per-hop DNS SSRF validation (`redirect: 'manual'`), Common Crawl WARC byte-range extraction, BM25/`offset` pagination, Level 2 real-browser rendering escalation (with strict CAPTCHA clean-stop), O(n log n) Patience diff (`before` vs `after` or `"live"`), and buffer-level local MHTML indexing/search/diff (`VIBE_ARCHIVE_DIR`, optional Wayback SPN2 via `IA_ACCESS_KEY`/`IA_SECRET_KEY`).
   - `research_efficient_read`: DNS-pinned anonymous HTTP reader for 1–12 URLs with BM25 excerpts, `offset` + `matchMode` (`excerpt` | `section` | `slice`) lossless long-document reading, `archiveFallback: true` automatic dead-link recovery, and YouTube bundles.
@@ -35,6 +36,15 @@ All core capabilities—multi-engine background search, lossless long-document H
 
 ```text
 vibe-browser-mcp-enhanced/
+├── extension/                             # Standalone Apache-2.0 MV3 companion extension (ready to Load unpacked)
+│   ├── manifest.json                      # Clean MV3 manifest (no upstream key / no oauth2 / no newtab hijack)
+│   ├── background.js                      # Service worker wiring relay-client, tools-core, CDP leases, lifecycle v2
+│   ├── relay-client.mjs                   # Local WebSocket relay client (heartbeat, dedupe, backoff reconnect)
+│   ├── tools-core.mjs                     # Core MCP tools + virtual_input + virtual_audio dispatcher
+│   ├── settings.html / settings.js        # Options page (relay status + optional HTTP MCP bridge settings)
+│   ├── isolated-*.mjs                     # Virtual keyboard, mouse, touch, wheel, clipboard & audio modules
+│   ├── vibe-tab-lifecycle.mjs / guard.js  # Tab Lifecycle v2 & dirty-DOM protection
+│   └── assets/                            # Generated PNG icons (16/48/128)
 ├── overlay/
 │   ├── dist/                              # Standalone enhanced/patched modules derived from @vibebrowser/mcp@0.3.6
 │   └── extension-isolated-io/             # Virtual keyboard, mouse, touch & audio overlay modules (isolated-*.mjs)
@@ -72,14 +82,15 @@ vibe-browser-mcp-enhanced/
 
 ### Prerequisites
 - **Node.js 20+**
-- **Chromium-based browser** (Microsoft Edge / Edge Beta / Chrome) with the Vibe Browser extension installed and connected to the local relay.
+- **Chromium-based browser** (Microsoft Edge / Edge Beta / Chrome). **No official Chrome Web Store extension is required** — load the bundled standalone `extension/` directly via Developer Mode -> **Load unpacked**.
 - *(Optional for media/PDF/OCR tools)* `ffmpeg`, `ffprobe`, and `python` on `PATH` (or set `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH`).
 
 ### 1. Install
 
 #### Option A: Windows GUI Installer (Recommended for New Users)
 1. Download `VibeBrowserMcpEnhanced-Setup-0.3.6.exe` (and verify `SHA256SUMS.txt`) from the [GitHub Releases](https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced/releases) page.
-2. Run the installer (no administrator privileges required; installs into `%LOCALAPPDATA%\vibe-browser-mcp-enhanced`, automatically installs upstream `@vibebrowser/mcp@0.3.6` + applies the overlay, creates Start Menu shortcuts, and offers a 1-click link to install the official Vibe Browser extension).
+2. Run the installer (no administrator privileges required; installs into `%LOCALAPPDATA%\vibe-browser-mcp-enhanced`, bundles the standalone `extension/` folder, installs runtime dependencies, creates Start Menu shortcuts, and opens `%LOCALAPPDATA%\vibe-browser-mcp-enhanced\extension` so you can load it straight into Edge Beta / Chrome).
+3. Open `edge://extensions` (or `chrome://extensions`), enable **Developer mode**, click **Load unpacked**, and select `%LOCALAPPDATA%\vibe-browser-mcp-enhanced\extension`. *(Or download `VibeBrowserMcpEnhanced-Extension-0.3.6.zip` directly from GitHub Releases and extract it.)*
    - *Note*: Because this is an unsigned community OSS build, Windows SmartScreen may show a warning on first launch (`More info` -> `Run anyway`), or you can inspect and compile the installer yourself with Inno Setup 6/7 via `.\installer\Build-Installer.ps1`.
 
 #### Option B: CLI Install from Source
@@ -148,6 +159,7 @@ node --test .\optional\quality-audit\test-overlay-invariants.mjs
 node --test .\optional\quality-audit\test-tab-ledger-and-igpu.mjs
 node --test .\optional\quality-audit\test-core-research-and-security.mjs
 node --test .\optional\quality-audit\test-isolated-io.mjs
+node --test .\optional\quality-audit\test-standalone-extension.mjs
 node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
 node .\scripts\Check-VibeLocalHealth.mjs
 ```
@@ -194,4 +206,4 @@ To keep AI browser automation cleanly separated from daily browsing (standard Ch
 Licensed under **Apache-2.0** (matching upstream `@vibebrowser/mcp`; see [`LICENSE`](./LICENSE)).
 
 - **No prior permission or contact with the author is required**: You are free to fork, modify, re-customize, redistribute, publish your own builds, and use this overlay commercially or non-commercially, subject only to standard Apache-2.0 terms (retaining copyright/license notices and noting modifications).
-- **Upstream browser extension note**: The official Vibe Browser extension distributed via the Chrome Web Store is governed by its own upstream terms/license and is not redistributed inside this repository.
+- **Bundled standalone extension (`extension/`)**: The repackaged MV3 companion extension in this repository is 100% Apache-2.0 and contains no proprietary upstream extension binaries (`AiAgent.js`, `chat.js`, etc.). The official Chrome Web Store Vibe Browser extension remains optional and protocol-compatible, governed by its own upstream terms.

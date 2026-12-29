@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "Vibe Browser MCP Enhanced",
+  "version": "0.3.6",
+  "version_name": "0.3.6-enhanced",
+  "description": "Standalone Apache-2.0 companion extension for Vibe Browser MCP Enhanced (local relay, virtual keyboard/mouse/audio, tab lifecycle v2).",
+  "action": {
+    "default_icon": {
+      "16": "assets/icon16.png",
+      "48": "assets/icon48.png",
+      "128": "assets/icon128.png"
+    },
+    "default_title": "Vibe Browser MCP Enhanced"
+  },
+  "icons": {
+    "16": "assets/icon16.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "settings.html",
+  "content_scripts": [
+    {
+      "js": [
+        "vibe-tab-guard.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "permissions": [
+    "activeTab",
+    "alarms",
+    "cookies",
+    "debugger",
+    "history",
+    "scripting",
+    "storage",
+    "tabGroups",
+    "tabs",
+    "unlimitedStorage",
+    "webNavigation"
+  ],
+  "optional_permissions": [
+    "pageCapture"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

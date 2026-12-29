@@ -48,8 +48,8 @@ english.TaskApplyOverlay=Install standalone dependencies and runtime (derived fr
 japanese.TaskApplyOverlay=独立パッケージ依存関係とランタイムを導入する（@vibebrowser/mcp@{#BaseMcpVersion} 由来・Node.js 20+ 必須）
 english.TaskDesktopIcon=Create a Desktop shortcut to start the local HTTP MCP server
 japanese.TaskDesktopIcon=デスクトップにローカル HTTP MCP 起動ショートカットを作成する
-english.RunOpenExt=Open the official Vibe Browser extension page (install into Edge Beta / Chrome)
-japanese.RunOpenExt=公式 Vibe Browser 拡張機能ページをブラウザで開く（Edge Beta / Chrome へ導入）
+english.RunOpenExt=Open bundled standalone extension folder (Load unpacked in Edge Beta / Chrome)
+japanese.RunOpenExt=同梱の独立拡張機能フォルダを開く（Edge Beta / Chrome で「パッケージ化されていない拡張機能を読み込む」）
 english.RunStartMcp=Start Vibe Browser MCP Enhanced local HTTP server (http://127.0.0.1:8788/mcp)
 japanese.RunStartMcp=Vibe Browser MCP Enhanced ローカル HTTP サーバーを起動する (http://127.0.0.1:8788/mcp)
 english.NodeMissingMsg=Node.js (node.exe) was not found in PATH.%nYou can still unpack the files now, then install Node.js 20+ and run scripts\install-overlay.ps1 later.%n%nContinue installation?
@@ -62,6 +62,7 @@ Name: "applyoverlay"; Description: "{cm:TaskApplyOverlay}"; Flags: checkedonce
 Name: "desktopicon"; Description: "{cm:TaskDesktopIcon}"; Flags: unchecked
 
 [Files]
+Source: "..\extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\overlay\dist\*"; DestDir: "{app}\overlay\dist"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\overlay\extension-isolated-io\*"; DestDir: "{app}\overlay\extension-isolated-io"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\scripts\*"; DestDir: "{app}\scripts"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -77,7 +78,8 @@ Name: "{group}\Start Vibe Browser MCP Enhanced (Local HTTP)"; Filename: "powersh
 Name: "{group}\Check Local Health"; Filename: "powershell.exe"; Parameters: "-NoExit -ExecutionPolicy Bypass -Command ""node '{app}\scripts\Check-VibeLocalHealth.mjs'"""; WorkingDir: "{app}"
 Name: "{group}\Lower Background Browser Priority"; Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\Set-VibeBackgroundPriority.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Re-apply Overlay"; Filename: "powershell.exe"; Parameters: "-NoExit -ExecutionPolicy Bypass -File ""{app}\scripts\install-overlay.ps1"" -InstallDir ""{app}"""; WorkingDir: "{app}"
-Name: "{group}\Official Vibe Browser Extension"; Filename: "{#OfficialExtURL}"
+Name: "{group}\Open Bundled Extension Folder (Load Unpacked)"; Filename: "explorer.exe"; Parameters: """{app}\extension"""
+Name: "{group}\Official Vibe Browser Extension (Optional)"; Filename: "{#OfficialExtURL}"
 Name: "{group}\README (Japanese)"; Filename: "{app}\README_ja.md"
 Name: "{group}\README (English)"; Filename: "{app}\README.md"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
@@ -85,7 +87,7 @@ Name: "{autodesktop}\Start Vibe Browser MCP Enhanced"; Filename: "powershell.exe
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\install-overlay.ps1"" -InstallDir ""{app}"" -BaseVersion ""{#BaseMcpVersion}"""; WorkingDir: "{app}"; StatusMsg: "{cm:StatusApplying}"; Flags: runhidden waituntilterminated; Tasks: applyoverlay
-Filename: "{#OfficialExtURL}"; Description: "{cm:RunOpenExt}"; Flags: shellexec postinstall skipifsilent
+Filename: "explorer.exe"; Parameters: """{app}\extension"""; Description: "{cm:RunOpenExt}"; Flags: postinstall skipifsilent
 Filename: "powershell.exe"; Parameters: "-NoExit -ExecutionPolicy Bypass -File ""{app}\scripts\Start-LocalHttpMcp.ps1"" -InstallDir ""{app}"""; WorkingDir: "{app}"; Description: "{cm:RunStartMcp}"; Flags: nowait postinstall skipifsilent unchecked
 
 [UninstallDelete]

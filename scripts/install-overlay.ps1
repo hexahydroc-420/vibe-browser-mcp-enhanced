@@ -149,6 +149,15 @@ if ($LegacyOverlay) {
   $manifestPath = Join-Path $targetDist "runtime-manifest.json"
   [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
   Write-Host "Wrote runtime manifest: $manifestPath ($($manifestFiles.Count) files)"
+
+  $extSrc = Join-Path $repoRoot "extension"
+  if (Test-Path -LiteralPath $extSrc) {
+    $extDst = Join-Path $InstallDir "extension"
+    New-Item -ItemType Directory -Force -Path $extDst | Out-Null
+    Copy-Item -Path (Join-Path $extSrc "*") -Destination $extDst -Recurse -Force
+    Write-Host "Copied standalone extension: $extDst"
+    Write-Host "  Load unpacked in edge://extensions or chrome://extensions (Developer mode -> Load unpacked)."
+  }
 }
 
 Write-Host ""
