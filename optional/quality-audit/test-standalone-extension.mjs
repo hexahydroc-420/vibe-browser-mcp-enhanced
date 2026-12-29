@@ -334,3 +334,25 @@ test('take_snapshot supports format="markdown" for research_multi_search extract
   assert.match(res.content[0].text, /## Example Result Title/);
   assert.match(res.content[0].text, /\[Example Result Title\]\(https:\/\/example\.org\/article\)/);
 });
+
+test('web_fetch supports direct HTTP(S) url mode for research_batch_fetch', async () => {
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => ({
+    ok: true,
+    status: 200,
+    url: String(url),
+    headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+    text: async () => '<!doctype html><html><head><script>bad()</script></head><body><h1>Hello Batch</h1><p>Clean text</p></body></html>',
+  });
+  try {
+    const { dispatcher } = makeMockEnv();
+    const res = await dispatcher.callTool('web_fetch', { url: 'https://example.com/' });
+    assert.equal(res.isError, undefined);
+    const parsed = JSON.parse(res.content[0].text);
+    assert.equal(parsed.success, true);
+    assert.match(parsed.content, /Hello Batch/);
+    assert.doesNotMatch(parsed.content, /bad\(\)/);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

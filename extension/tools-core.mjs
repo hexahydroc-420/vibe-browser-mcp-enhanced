@@ -137,11 +137,12 @@ export const TOOL_CATALOG = Object.freeze([
   },
   {
     name: 'web_fetch',
-    description: 'Extract readable text content from the target tab.',
+    description: 'Extract readable text content from the target tab or fetch a public HTTP(S) URL directly.',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'integer', minimum: 1 },
+        url: { type: 'string' },
         maxChars: { type: 'integer', minimum: 256, maximum: 50000, default: 12000 },
       },
       additionalProperties: false,
@@ -581,8 +582,38 @@ export function createToolDispatcher({
       }
 
       case 'web_fetch': {
-        const pageId = await getTargetTabId(args);
         const maxChars = Math.min(50_000, Math.max(256, Number(args.maxChars) || 12_000));
+        if (typeof args.url === 'string' && args.url.trim().length > 0) {
+          const targetUrl = assertWebUrl(args.url);
+          const resp = await fetch(targetUrl, {
+            redirect: 'follow',
+            signal: AbortSignal.timeout(12_000),
+          });
+          const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+          if (/^(image|audio|video|application\/octet-stream|application\/pdf)/i.test(ct)) {
+            return jsonResult({ success: false, status: resp.status, url: resp.url || targetUrl, error: `Binary content-type: ${ct}` }, true);
+          }
+          let body = await resp.text();
+          if (ct.includes('html') || /^\s*<!doctype\s+html|^\s*<html/i.test(body)) {
+            body = body
+              .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+              .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/&nbsp;/gi, ' ')
+              .replace(/&amp;/gi, '&')
+              .replace(/&lt;/gi, '<')
+              .replace(/&gt;/gi, '>')
+              .replace(/\s+/g, ' ')
+              .trim();
+          }
+          return jsonResult({
+            success: resp.ok,
+            status: resp.status,
+            url: resp.url || targetUrl,
+            content: body.slice(0, maxChars),
+          }, !resp.ok);
+        }
+        const pageId = await getTargetTabId(args);
         const data = await runInPage(pageId, (limit) => {
           const root = document.querySelector('article,main') || document.body;
           return {
