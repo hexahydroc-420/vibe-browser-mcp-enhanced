@@ -11,7 +11,7 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const archiveDiff = await import(pathToFileURL(path.join(REPO_ROOT, 'overlay/dist/archive-diff.mjs')).href);
 
 test('all JS/MJS files in overlay/dist, optional, and scripts pass recursive node --check syntax validation', () => {
-  const roots = ['overlay/dist', 'overlay/extension-isolated-io', 'optional/cloudflare-oauth-gateway/src', 'optional/cloudflare-oauth-gateway/tests', 'optional/quality-audit', 'scripts'];
+  const roots = ['extension', 'overlay/dist', 'overlay/extension-isolated-io', 'optional/cloudflare-oauth-gateway/src', 'optional/cloudflare-oauth-gateway/tests', 'optional/quality-audit', 'scripts'];
   let checked = 0;
   function walkCheck(dir) {
     if (!fs.existsSync(dir)) return;

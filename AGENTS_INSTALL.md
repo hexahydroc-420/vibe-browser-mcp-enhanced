@@ -15,8 +15,7 @@ Follow these operational rules strictly so installation succeeds reliably from a
    - Install the overlay (`scripts/install-overlay.ps1` or the silent Inno Setup `.exe` from GitHub Releases) into `%LOCALAPPDATA%\vibe-browser-mcp-enhanced` (per-user, no admin required).
    - Verify syntax, relay health, and HTTP MCP readiness before declaring completion.
 2. **Always hand off these steps to the human user** :
-   - Installing the official **Vibe Browser** extension from the Chrome Web Store into the target browser (**Microsoft Edge Beta** recommended for isolation).
-   - Enabling **"MCP External Control"** inside the Vibe Browser extension settings.
+   - Loading the bundled standalone **Vibe Browser MCP Enhanced** extension (`%LOCALAPPDATA%\vibe-browser-mcp-enhanced\extension`, or extracted from `VibeBrowserMcpEnhanced-Extension-0.3.6.zip`) via `edge://extensions` / `chrome://extensions` -> Developer mode -> **Load unpacked** (**no official Chrome Web Store extension is required**).
    - Completing any initial site logins the user wants the browser profile to hold.
 3. **Adapt cleanly to upstream drift**:
    - If a `winget` package ID, npm package version, or MCP client config path has changed since this document was written, verify live using `winget search`, `npm view @vibebrowser/mcp`, or the **Stable Reference URLs** in Section 6 rather than hardcoding stale assumptions.
@@ -134,11 +133,11 @@ Write-Output 'STANDALONE_INSTALL_OK'
 
 ## 5. Phase 3 & 4 — Browser Hand-Off, Server Startup & Verification
 
-### 3. User Hand-Off (Browser Extension Setup)
-Pause and give the user these concise instructions (open `https://vibebrowser.app` in their chosen browser if appropriate):
-1. Open **Microsoft Edge Beta** (or chosen Chromium browser) and install the official **Vibe Browser** extension from `https://vibebrowser.app` (Chrome Web Store).
-2. Click the Vibe extension icon → **Settings** → enable **"MCP External Control"** (Local mode).
-3. Reply once enabled so the agent can verify connectivity.
+### 3. User Hand-Off (Bundled Standalone Extension Setup)
+Pause and give the user these concise instructions (**no official Chrome Web Store extension required**):
+1. Open `edge://extensions` (or `chrome://extensions`) in **Microsoft Edge Beta** (or chosen Chromium browser).
+2. Enable **Developer mode**, click **Load unpacked**, and select `%LOCALAPPDATA%\vibe-browser-mcp-enhanced\extension` (installed automatically by both Option 2A and Option 2B, or extracted from `VibeBrowserMcpEnhanced-Extension-0.3.6.zip`).
+3. Confirm it connects to `ws://127.0.0.1:19889` once the local relay/MCP server is running (visible in the extension's Options page). Reply when loaded so the agent can verify connectivity.
 
 ### 4. Start Local Streamable HTTP MCP Server (Detached)
 > **Windows Warning**: Do **not** run `Start-LocalHttpMcp.ps1` synchronously inside a short-lived shell turn that terminates child processes on exit. Launch it detached or in a persistent terminal:

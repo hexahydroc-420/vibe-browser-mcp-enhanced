@@ -41,11 +41,22 @@ if (-not (Test-Path -LiteralPath $exe)) {
 
 $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
 $bytes = (Get-Item -LiteralPath $exe).Length
-$shaFile = Join-Path $distDir 'SHA256SUMS.txt'
-"$hash  $(Split-Path -Leaf $exe)" | Set-Content -LiteralPath $shaFile -Encoding UTF8
 
-Write-Host "[2/2] Built installer successfully:"
-Write-Host "  File  : $exe"
-Write-Host "  Bytes : $bytes"
-Write-Host "  SHA256: $hash"
-Write-Host "  Sums  : $shaFile"
+# Also package the standalone Apache-2.0 companion extension as a ZIP release asset
+$extSrc = Join-Path (Split-Path -Parent $PSScriptRoot) 'extension'
+$extZip = Join-Path $distDir "VibeBrowserMcpEnhanced-Extension-$BaseMcpVersion.zip"
+if (Test-Path -LiteralPath $extZip) { Remove-Item -LiteralPath $extZip -Force }
+Compress-Archive -Path (Join-Path $extSrc '*') -DestinationPath $extZip -CompressionLevel Optimal
+$extHash = (Get-FileHash -LiteralPath $extZip -Algorithm SHA256).Hash.ToLowerInvariant()
+$extBytes = (Get-Item -LiteralPath $extZip).Length
+
+$shaFile = Join-Path $distDir 'SHA256SUMS.txt'
+@(
+    "$hash  $(Split-Path -Leaf $exe)"
+    "$extHash  $(Split-Path -Leaf $extZip)"
+) | Set-Content -LiteralPath $shaFile -Encoding UTF8
+
+Write-Host "[2/2] Built installer and standalone extension ZIP successfully:"
+Write-Host "  Installer : $exe ($bytes bytes, sha256=$hash)"
+Write-Host "  Extension : $extZip ($extBytes bytes, sha256=$extHash)"
+Write-Host "  Sums      : $shaFile"

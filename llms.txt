@@ -11,6 +11,7 @@
 - [README (Japanese / 日本語)](./README_ja.md): 日本語ドキュメント全文。
 
 ## Key Repository Paths
+- `extension/`: **Standalone Apache-2.0 MV3 companion extension** (`Vibe Browser MCP Enhanced`) — ready to Load unpacked with no official Chrome Web Store extension required (local relay client, core MCP tools, `virtual_input`, `virtual_audio`, Tab Lifecycle v2, options UI).
 - `overlay/dist/`: Enhanced modules applied on top of `@vibebrowser/mcp@0.3.6` (Web Archive Suite, `McpTabLedger`, PR #162 remote relay liveness, iGPU throttling, YouTube InnerTube, OOPIF iframe tools).
 - `overlay/extension-isolated-io/`: Apache-2.0 virtual keyboard, virtual mouse, touch, wheel, virtual clipboard, and muted audio overlay modules (`isolated-io.mjs`, `isolated-dom.mjs`, `isolated-audio.mjs`, `isolated-stream.mjs`) deployed via `scripts/Install-IsolatedIoOverlay.ps1`.
 - `optional/remote-mcp-addons/mcp_config.remote.example.json`: **Recommended final architecture** template — unified Remote MCP URL (via Cloudflare Tunnel + Access + `optional/cloudflare-oauth-gateway/`) shared across both ChatGPT and Codex (since local MCP in Codex is unavailable when switching to ChatGPT).
