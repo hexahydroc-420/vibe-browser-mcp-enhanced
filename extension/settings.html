@@ -43,8 +43,35 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 8px;
+      padding: 5px 0;
       font-size: 13px;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+    .row:last-child {
+      border-bottom: none;
+    }
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 8px;
+    }
+    .preset-btn {
+      text-align: left;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      cursor: pointer;
+      color: #0f172a;
+    }
+    .preset-btn strong {
+      display: block;
+      font-size: 13px;
+      color: #0f5f78;
+    }
+    .preset-btn span {
+      font-size: 11.5px;
+      color: #475569;
     }
     input[type="text"], input[type="password"] {
       flex: 1;
@@ -53,6 +80,11 @@
       border: 1px solid #94a3b8;
       border-radius: 6px;
       font-size: 13px;
+    }
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
     }
     .btns {
       display: flex;
@@ -75,8 +107,22 @@
       border-color: #0f5f78;
       color: #fff;
     }
-    pre {
+    details {
       background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-top: 10px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #334155;
+      user-select: none;
+    }
+    pre {
+      background: #fff;
       border: 1px solid #e2e8f0;
       border-radius: 6px;
       padding: 10px;
@@ -102,47 +148,64 @@
       background: #fef3c7;
       color: #92400e;
     }
+    .notice {
+      font-size: 12px;
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      display: none;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>Vibe Browser MCP Enhanced</h1>
-    <div class="sub">Standalone Apache-2.0 Extension — Local Relay, Virtual Keyboard/Mouse/Audio &amp; Tab Lifecycle v2</div>
+    <div class="sub">よく使う機能は ON / OFF スイッチとプリセットでかんたん管理（開発者向け設定は折りたたみ）</div>
+
+    <div id="banner" class="notice"></div>
 
     <section class="card">
-      <h2>Local Relay Connection / ローカルリレー接続 <span id="relayBadge" class="badge">checking...</span></h2>
+      <h2>かんたんプリセット切替 / Presets</h2>
+      <div id="presetGrid" class="preset-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>機能 ON / OFF スイッチ <span id="relayBadge" class="badge">checking...</span></h2>
       <div class="row">
-        <label for="relayEnabled">Enable MCP Relay / リレー接続を有効化</label>
+        <label for="relayEnabled">MCP リレー接続を有効化（ブラウザ外部操作）</label>
         <input id="relayEnabled" type="checkbox" />
       </div>
-      <div class="row">
-        <label for="relayUrl">Relay WebSocket URL</label>
-        <input id="relayUrl" type="text" placeholder="ws://127.0.0.1:19889" />
-      </div>
+      <div id="featureList"></div>
       <div class="btns">
-        <button id="saveRelayBtn" class="primary" type="button">Save &amp; Reconnect / 保存して再接続</button>
-        <button id="reconnectBtn" type="button">Reconnect Now / 再接続</button>
-        <button id="refreshBtn" type="button">Refresh Status / 状態更新</button>
+        <button id="saveSimpleBtn" class="primary" type="button">設定を保存して反映 / Save</button>
+        <button id="reconnectBtn" type="button">再接続 / Reconnect</button>
+        <button id="sweepTabsBtn" type="button">MCP タブ整理</button>
+        <button id="refreshBtn" type="button">状態更新</button>
       </div>
-      <pre id="relayStatusOut">Loading...</pre>
     </section>
 
-    <section class="card">
-      <h2>HTTP MCP Server Bridge / ローカル HTTP MCP 連携 (Optional)</h2>
-      <div class="row">
-        <label for="mcpEndpoint">Endpoint URL</label>
-        <input id="mcpEndpoint" type="text" placeholder="http://127.0.0.1:8788" />
+    <details>
+      <summary>開発者向け詳細設定（Relay URL・HTTP MCP Endpoint・Bearer トークン・ログ）</summary>
+      <div style="margin-top:10px">
+        <div class="row">
+          <label for="relayUrl">Relay WebSocket URL</label>
+          <input id="relayUrl" type="text" placeholder="ws://127.0.0.1:19889" />
+        </div>
+        <div class="row">
+          <label for="mcpEndpoint">HTTP MCP Endpoint URL</label>
+          <input id="mcpEndpoint" type="text" placeholder="http://127.0.0.1:8788" />
+        </div>
+        <div class="row">
+          <label for="mcpToken">Bearer Token (optional)</label>
+          <input id="mcpToken" type="password" placeholder="Leave blank for default loopback" />
+        </div>
+        <div class="btns">
+          <button id="saveDevBtn" class="primary" type="button">接続設定を保存して再取得</button>
+        </div>
+        <pre id="relayStatusOut">Loading...</pre>
+        <pre id="mcpStatusOut">Not queried yet.</pre>
       </div>
-      <div class="row">
-        <label for="mcpToken">Bearer Token (optional)</label>
-        <input id="mcpToken" type="password" placeholder="Leave blank for default loopback" />
-      </div>
-      <div class="btns">
-        <button id="saveMcpBtn" class="primary" type="button">Save &amp; Query / 保存して照会</button>
-        <button id="sweepTabsBtn" type="button">Sweep MCP Tabs</button>
-      </div>
-      <pre id="mcpStatusOut">Not queried yet.</pre>
-    </section>
+    </details>
   </div>
   <script type="module" src="settings.js"></script>
 </body>
