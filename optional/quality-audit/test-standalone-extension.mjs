@@ -312,3 +312,25 @@ test('overlay/dist/server.js guards null dexterSchema in catalogSources and Call
   assert.match(serverSrc, /const local=\[[^\]]*dexterSchema[^\]]*\]\.filter\(Boolean\)/);
   assert.doesNotMatch(serverSrc, /if\(name===dexterSchema\.name/);
 });
+
+test('take_snapshot supports format="markdown" for research_multi_search extraction', async () => {
+  const { api, cdp, lifecycle, isolatedIo } = makeMockEnv();
+  api.scripting.executeScript = async ({ target }) => [
+    {
+      documentId: `doc-${target.tabId}`,
+      result: '# Search\n## Example Result Title\n[Example Result Title](https://example.org/article)\n  Useful snippet text here.',
+    },
+  ];
+  const dispatcher = createToolDispatcher({
+    api,
+    cdp,
+    lifecycle,
+    isolatedIo,
+    bootId: 'md-test',
+    manifestVersion: '0.3.6',
+  });
+  const res = await dispatcher.callTool('take_snapshot', { pageId: 1, format: 'markdown' });
+  assert.equal(res.isError, undefined);
+  assert.match(res.content[0].text, /## Example Result Title/);
+  assert.match(res.content[0].text, /\[Example Result Title\]\(https:\/\/example\.org\/article\)/);
+});

@@ -103,6 +103,7 @@ export const TOOL_CATALOG = Object.freeze([
       type: 'object',
       properties: {
         pageId: { type: 'integer', minimum: 1 },
+        format: { type: 'string', enum: ['json', 'markdown'], default: 'json' },
         maxChars: { type: 'integer', minimum: 500, maximum: 60000, default: 16000 },
       },
       additionalProperties: false,
@@ -489,6 +490,45 @@ export function createToolDispatcher({
       case 'take_snapshot': {
         const pageId = await getTargetTabId(args);
         const maxChars = Math.min(60_000, Math.max(500, Number(args.maxChars) || 16_000));
+        if (args.format === 'markdown') {
+          const md = await runInPage(pageId, (limit) => {
+            const clean = (s, n = 200) => String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').replace(/[\[\]]/g, '').trim().slice(0, n);
+            const lines = [];
+            if (document.title) lines.push(`# ${clean(document.title, 180)}`);
+            const seenUrls = new Set();
+            const headingEls = [...document.querySelectorAll('h1,h2,h3,h4')].slice(0, 80);
+            for (const h of headingEls) {
+              const txt = clean(h.innerText || h.textContent, 180);
+              if (!txt) continue;
+              const lvl = Math.min(4, Math.max(2, Number(h.tagName.slice(1)) || 2));
+              lines.push(`${'#'.repeat(lvl)} ${txt}`);
+              const a = h.closest('a[href]') || h.querySelector('a[href]') || h.parentElement?.querySelector('a[href]');
+              if (a && /^https?:\/\//i.test(a.href || '')) {
+                seenUrls.add(a.href);
+                lines.push(`[${txt}](${a.href})`);
+                const box = h.closest('article,li,section,div');
+                const rawSnippet = box ? clean(box.innerText || '', 320) : '';
+                const snip = rawSnippet.replace(txt, '').trim().slice(0, 220);
+                if (snip.length >= 16) lines.push(`  ${snip}`);
+              }
+            }
+            const anchors = [...document.querySelectorAll('a[href]')].slice(0, 220);
+            for (const a of anchors) {
+              const href = a.href || '';
+              if (!/^https?:\/\//i.test(href) || seenUrls.has(href)) continue;
+              const label = clean(a.getAttribute('aria-label') || a.innerText || a.textContent || a.title, 160);
+              if (label.length < 4) continue;
+              seenUrls.add(href);
+              lines.push(`[${label}](${href})`);
+            }
+            const bodyHead = String(document.body?.innerText || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
+            if (bodyHead && lines.length < 10) {
+              lines.push('', bodyHead);
+            }
+            return lines.join('\n').slice(0, limit);
+          }, [maxChars]);
+          return textResult(typeof md === 'string' ? md : '');
+        }
         const snap = await runInPage(pageId, (limit) => {
           const headings = [...document.querySelectorAll('h1,h2,h3')].slice(0, 30).map((h) => ({
             level: h.tagName.toLowerCase(),
