@@ -50,6 +50,31 @@
     .row:last-child {
       border-bottom: none;
     }
+    .row-stack {
+      padding: 6px 0;
+      font-size: 13px;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+    .engine-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .engine-list label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .subhead {
+      margin: 10px 0 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      text-transform: none;
+    }
     .preset-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -81,6 +106,23 @@
       border-radius: 6px;
       font-size: 13px;
     }
+    input[type="number"] {
+      width: 90px;
+      padding: 5px 8px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 13px;
+      text-align: right;
+    }
+    select {
+      padding: 5px 8px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 13px;
+      background: #fff;
+      color: #0f172a;
+      max-width: 340px;
+    }
     input[type="checkbox"] {
       width: 16px;
       height: 16px;
@@ -107,18 +149,33 @@
       border-color: #0f5f78;
       color: #fff;
     }
-    details {
+    details.details-section {
       background: #f8fafc;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #93c5fd;
       border-radius: 8px;
-      padding: 8px 12px;
+      padding: 9px 13px;
+      margin-top: 12px;
+    }
+    details.details-section > summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f5f78;
+      user-select: none;
+    }
+    details.details-advanced {
+      background: #fffbeb;
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid #b45309;
+      border-radius: 8px;
+      padding: 9px 13px;
       margin-top: 10px;
     }
-    summary {
+    details.details-advanced > summary {
       cursor: pointer;
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 700;
-      color: #334155;
+      color: #78350f;
       user-select: none;
     }
     pre {
@@ -160,12 +217,12 @@
 <body>
   <div class="wrap">
     <h1>Vibe Browser MCP Enhanced</h1>
-    <div class="sub">よく使う機能は ON / OFF スイッチとプリセットでかんたん管理（開発者向け設定は折りたたみ）</div>
+    <div class="sub">基本設定はそのまま表示し、詳細設定・上級者向け設定はそれぞれ折りたたんで管理できます</div>
 
     <div id="banner" class="notice"></div>
 
     <section class="card">
-      <h2>かんたんプリセット切替 / Presets</h2>
+      <h2>プリセット切替 / Presets</h2>
       <div id="presetGrid" class="preset-grid"></div>
     </section>
 
@@ -175,18 +232,77 @@
         <label for="relayEnabled">MCP リレー接続を有効化（ブラウザ外部操作）</label>
         <input id="relayEnabled" type="checkbox" />
       </div>
+      <div class="row">
+        <label for="basicTlEnabled">McpTabLedger 自動回収を有効化（オフにするとタブ保持優先）</label>
+        <input id="basicTlEnabled" type="checkbox" />
+      </div>
       <div id="featureList"></div>
       <div class="btns">
-        <button id="saveSimpleBtn" class="primary" type="button">設定を保存して反映 / Save</button>
+        <button id="saveSimpleBtn" class="primary" type="button">基本設定を保存して反映 / Save</button>
         <button id="reconnectBtn" type="button">再接続 / Reconnect</button>
         <button id="sweepTabsBtn" type="button">MCP タブ整理</button>
         <button id="refreshBtn" type="button">状態更新</button>
       </div>
     </section>
 
-    <details>
-      <summary>開発者向け詳細設定（Relay URL・HTTP MCP Endpoint・Bearer トークン・ログ）</summary>
-      <div style="margin-top:10px">
+    <details class="details-section">
+      <summary>詳細設定（検索・アーカイブ・タブ上限・最大並列数）</summary>
+      <div style="margin-top:8px">
+        <div class="subhead">検索</div>
+        <div class="row">
+          <label for="advSrMode">ローカル複数検索モード</label>
+          <select id="advSrMode"></select>
+        </div>
+        <div class="row-stack">
+          <div>使う検索エンジン（1〜4 個選択）</div>
+          <div id="advEnginesWrap" class="engine-list"></div>
+        </div>
+        <div class="row">
+          <label for="advSrMaxPerEngine">エンジンあたり既定取得件数 (1–8)</label>
+          <input id="advSrMaxPerEngine" type="number" min="1" max="8" step="1" />
+        </div>
+
+        <div class="subhead">Web アーカイブ</div>
+        <div class="row">
+          <label for="advArProviders">既定アーカイブプロバイダ</label>
+          <select id="advArProviders"></select>
+        </div>
+        <div class="row">
+          <label for="advArFallback">web_fetch 失敗時のアーカイブ自動救済</label>
+          <input id="advArFallback" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="advArEscalation">JS 描画時の実ブラウザ昇格を許可</label>
+          <input id="advArEscalation" type="checkbox" />
+        </div>
+
+        <div class="subhead">AI 所有タブ管理・最大並列数</div>
+        <div class="row">
+          <label for="advTlTtlMinutes">非アクティブ自動閉鎖 TTL（分, 1–1440）</label>
+          <input id="advTlTtlMinutes" type="number" min="1" max="1440" step="1" />
+        </div>
+        <div class="row">
+          <label for="advTlMaxOpen">AI所有タブ上限数（LRU, 1–32）</label>
+          <input id="advTlMaxOpen" type="number" min="1" max="32" step="1" />
+        </div>
+        <div class="row">
+          <label for="advCcMaxPublic">公開HTTP読込 最大並列数 (1–8)</label>
+          <input id="advCcMaxPublic" type="number" min="1" max="8" step="1" />
+        </div>
+        <div class="row">
+          <label for="advCcMaxBrowser">ブラウザ操作 最大並列数 (1–4)</label>
+          <input id="advCcMaxBrowser" type="number" min="1" max="4" step="1" />
+        </div>
+        <div class="btns">
+          <button id="saveDetailBtn" class="primary" type="button">詳細設定を保存して反映</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="details-advanced">
+      <summary>上級者向け設定（接続・ツールプロファイル・内部定数・ログ）</summary>
+      <div style="margin-top:8px">
+        <div class="subhead">接続・認証</div>
         <div class="row">
           <label for="relayUrl">Relay WebSocket URL</label>
           <input id="relayUrl" type="text" placeholder="ws://127.0.0.1:19889" />
@@ -199,8 +315,30 @@
           <label for="mcpToken">Bearer Token (optional)</label>
           <input id="mcpToken" type="password" placeholder="Leave blank for default loopback" />
         </div>
+
+        <div class="subhead">公開ツール範囲・内部定数</div>
+        <div class="row">
+          <label for="advRsProfile">既定ツールプロファイル</label>
+          <select id="advRsProfile"></select>
+        </div>
+        <div class="row">
+          <label for="advSrCacheTtl">検索キャッシュ TTL（秒, 0–600）</label>
+          <input id="advSrCacheTtl" type="number" min="0" max="600" step="1" />
+        </div>
+        <div class="row">
+          <label for="advArTimeoutMs">アーカイブ取得タイムアウト（ms, 3000–60000）</label>
+          <input id="advArTimeoutMs" type="number" min="3000" max="60000" step="500" />
+        </div>
+        <div class="row">
+          <label for="advTlMinIdle">LRU回収前の最低アイドル猶予（秒, 10–3600）</label>
+          <input id="advTlMinIdle" type="number" min="10" max="3600" step="1" />
+        </div>
+        <div class="row">
+          <label for="advTlSweepInterval">定期回収スイープ間隔（秒, 15–600）</label>
+          <input id="advTlSweepInterval" type="number" min="15" max="600" step="1" />
+        </div>
         <div class="btns">
-          <button id="saveDevBtn" class="primary" type="button">接続設定を保存して再取得</button>
+          <button id="saveDevBtn" class="primary" type="button">上級者向け設定を保存して再取得</button>
         </div>
         <pre id="relayStatusOut">Loading...</pre>
         <pre id="mcpStatusOut">Not queried yet.</pre>
