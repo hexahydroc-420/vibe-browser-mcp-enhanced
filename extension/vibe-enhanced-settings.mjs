@@ -2,6 +2,71 @@
 export const UI_CONFIG_KEY = 'vibeEnhancedUiConfigV1';
 export const DEFAULT_ENDPOINT = 'http://127.0.0.1:8788';
 
+export const FEATURE_TOGGLE_SPECS = [
+  ['webArchiveEnabled', 'Web アーカイブ機能（リンク切れ救済・差分比較）'],
+  ['youtubeBundleEnabled', 'YouTube 字幕・メタ情報一括取得'],
+  ['mediaInspectEnabled', '画像・PDF・音声・動画解析'],
+  ['isolatedVirtualIoEnabled', '仮想キーボード・仮想マウス・音声（OS非干渉）'],
+  ['autoThrottleEnabled', '自動リソース制限・メイン音声途切れ保護'],
+  ['challengeAutoCloseEnabled', '検索 CAPTCHA タブの自動整理（非アクティブ時）'],
+  ['cloudOffloadEnabled', '負荷時の外部オフロード判定'],
+];
+
+export const PRESET_OPTIONS = [
+  {
+    id: 'desktop-quiet',
+    label: '在席・静音',
+    desc: '普段の作業・音声再生を優先',
+    patch: {
+      features: { autoThrottleEnabled: true },
+      tabLedger: { enabled: true, ttlMinutes: 20, maxOpen: 20, minIdleSeconds: 60, sweepIntervalSeconds: 60 },
+      search: { localSearchMode: 'fallback', defaultEngines: ['google', 'bing', 'brave'], cacheTtlSeconds: 60, maxPerEngine: 5 },
+      archive: { defaultProviders: 'auto', defaultArchiveFallback: false, allowBrowserEscalation: true, timeoutMs: 15000 },
+      concurrency: { ramMinAvailableMib: 1800, ramMaxUsedPct: 92, cpuMaxPct: 90, igpuEdgeMaxPct: 50, igpuMaxPct: 65, igpuMinFreeVramMib: 96, maxPublicConcurrency: 4, maxBrowserConcurrency: 3 },
+      response: { defaultProfile: 'full' },
+    },
+  },
+  {
+    id: 'balanced',
+    label: '標準バランス',
+    desc: '日常利用と AI 調査を両立',
+    patch: {
+      features: { autoThrottleEnabled: true },
+      tabLedger: { enabled: true, ttlMinutes: 60, maxOpen: 24, minIdleSeconds: 60, sweepIntervalSeconds: 60 },
+      search: { localSearchMode: 'fallback', defaultEngines: ['google', 'bing', 'brave'], cacheTtlSeconds: 120, maxPerEngine: 6 },
+      archive: { defaultProviders: 'auto', defaultArchiveFallback: false, allowBrowserEscalation: true, timeoutMs: 15000 },
+      concurrency: { ramMinAvailableMib: 1536, ramMaxUsedPct: 94, cpuMaxPct: 92, igpuEdgeMaxPct: 70, igpuMaxPct: 80, igpuMinFreeVramMib: 48, maxPublicConcurrency: 6, maxBrowserConcurrency: 3 },
+      response: { defaultProfile: 'full' },
+    },
+  },
+  {
+    id: 'research-turbo',
+    label: '高速調査',
+    desc: '集中調査・並列読込を強化',
+    patch: {
+      features: { autoThrottleEnabled: true },
+      tabLedger: { enabled: true, ttlMinutes: 120, maxOpen: 32, minIdleSeconds: 60, sweepIntervalSeconds: 60 },
+      search: { localSearchMode: 'fallback', defaultEngines: ['google', 'bing', 'brave'], cacheTtlSeconds: 180, maxPerEngine: 8 },
+      archive: { defaultProviders: 'fast', defaultArchiveFallback: false, allowBrowserEscalation: true, timeoutMs: 12000 },
+      concurrency: { ramMinAvailableMib: 1024, ramMaxUsedPct: 95, cpuMaxPct: 95, igpuEdgeMaxPct: 85, igpuMaxPct: 90, igpuMinFreeVramMib: 32, maxPublicConcurrency: 8, maxBrowserConcurrency: 4 },
+      response: { defaultProfile: 'research' },
+    },
+  },
+  {
+    id: 'away-max-resource',
+    label: '外出・最高リソース',
+    desc: 'タブ保持優先＋最大並列',
+    patch: {
+      features: { autoThrottleEnabled: true },
+      tabLedger: { enabled: false, ttlMinutes: 1440, maxOpen: 32, minIdleSeconds: 60, sweepIntervalSeconds: 60 },
+      search: { localSearchMode: 'fallback', defaultEngines: ['google', 'bing', 'brave'], cacheTtlSeconds: 300, maxPerEngine: 8 },
+      archive: { defaultProviders: 'auto', defaultArchiveFallback: false, allowBrowserEscalation: true, timeoutMs: 20000 },
+      concurrency: { ramMinAvailableMib: 768, ramMaxUsedPct: 97, cpuMaxPct: 98, igpuEdgeMaxPct: 95, igpuMaxPct: 98, igpuMinFreeVramMib: 32, maxPublicConcurrency: 8, maxBrowserConcurrency: 4 },
+      response: { defaultProfile: 'full' },
+    },
+  },
+];
+
 export const SEARCH_ENGINES = [
   ['google', 'Google'],
   ['bing', 'Bing'],
@@ -136,9 +201,11 @@ export function formatStatusSummary(data) {
   const sr = st.search || {};
   const ar = st.archive || {};
   const caches = ar.caches || {};
+  const ft = data?.settings?.features || {};
+  const onCount = FEATURE_TOGGLE_SPECS.filter(([k]) => ft[k] !== false).length;
   return [
     `接続: ${st.connected ? '拡張機能接続済' : '拡張機能未接続'} | ツール数: ${st.totalTools ?? '?'} (拡張キャッシュ: ${st.cachedTools ?? '?'})`,
-    `認証: ${st.auth?.enabled ? 'Bearer必須' : 'Loopbackオープン'} | 既定プロファイル: ${data?.settings?.response?.defaultProfile ?? 'full'}`,
+    `機能スイッチ: ${onCount}/${FEATURE_TOGGLE_SPECS.length} 有効 | 認証: ${st.auth?.enabled ? 'Bearer必須' : 'Loopbackオープン'} | プロファイル: ${data?.settings?.response?.defaultProfile ?? 'full'}`,
     `MCPタブ台帳: ${tl.enabled === false ? '無効' : '有効'} | 追跡 ${tl.tracked ?? 0}件 (research ${tl.researchCount ?? 0} / interactive ${tl.interactiveCount ?? 0} / user移管 ${tl.userPromotedCount ?? 0})`,
     `台帳累計: TTL閉鎖 ${tl.autoClosedTtl ?? 0} / LRU閉鎖 ${tl.autoClosedLru ?? 0} / sweep ${tl.sweepRuns ?? 0}回`,
     `並列制御: public=${ad.public ?? '?'} / browser=${ad.browser ?? '?'} / reason=${ad.reason ?? '?'} (EWMA ${ad.readEwmaMs ?? 0}ms)`,
@@ -152,7 +219,14 @@ export function readMcpFormValues(fields) {
   for (const [id] of SEARCH_ENGINES) {
     if (fields.engineBoxes[id]?.checked) engines.push(id);
   }
+  const features = {};
+  if (fields.featureBoxes) {
+    for (const [k] of FEATURE_TOGGLE_SPECS) {
+      if (fields.featureBoxes[k]) features[k] = !!fields.featureBoxes[k].checked;
+    }
+  }
   return {
+    ...(Object.keys(features).length ? { features } : {}),
     tabLedger: {
       enabled: !!fields.tlEnabled.checked,
       ttlMinutes: Number(fields.tlTtlMinutes.value),
@@ -190,6 +264,12 @@ export function readMcpFormValues(fields) {
 
 export function applyMcpSettingsToForm(fields, settings) {
   if (!settings) return;
+  if (fields.featureBoxes) {
+    const f = settings.features || {};
+    for (const [k] of FEATURE_TOGGLE_SPECS) {
+      if (fields.featureBoxes[k]) fields.featureBoxes[k].checked = f[k] !== false;
+    }
+  }
   if (settings.tabLedger) {
     fields.tlEnabled.checked = !!settings.tabLedger.enabled;
     fields.tlTtlMinutes.value = String(settings.tabLedger.ttlMinutes);
