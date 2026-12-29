@@ -104,8 +104,8 @@ const PERF_REV = '2026-12-15-efficient-r28-dot';
 function catalogSources(connection){
  const raw=connection.getTools();
  const extension=raw.filter(t=>!isInternalMaintenance(t.name)&&t.name!=="auth_extension_probe"&&t.name!=="frame_native_op");
- const local=[...frameSchemas,...batchSchemas,...authSchemas,publicArchiveSchema,maintenanceSchema,statusSchema,budgetSchema,...archiveSchemas,actionSequenceSchema,...hwSchemas,tabMetricsSchema,dexterSchema,efficientSchema,mediaSchema,multiSearchSchema];
- const main=[SET_REMOTE_TOOL,...extension,...local],ntt=nttSchemas;
+ const local=[...frameSchemas,...batchSchemas,...authSchemas,publicArchiveSchema,maintenanceSchema,statusSchema,budgetSchema,...archiveSchemas,actionSequenceSchema,...hwSchemas,tabMetricsSchema,dexterSchema,efficientSchema,mediaSchema,multiSearchSchema].filter(Boolean);
+ const main=[SET_REMOTE_TOOL,...extension,...local].filter(Boolean),ntt=(nttSchemas||[]).filter(Boolean);
  const totalTools=main.length+ntt.length;
  return {main,ntt,counts:{rawExtensionTools:raw.length,extensionTools:extension.length,localTools:totalTools-extension.length,totalTools}};
 }
@@ -411,7 +411,7 @@ export class VibeMcpServer {
             if(name===efficientSchema.name)return tabScheduler.run(name,toRecord(args),()=>runEfficient(toRecord(args)));
             if(['web_fetch','research_batch_fetch'].includes(normalizeToolName(name)))await refreshAdaptive();
             if(nttSchemas.some(t=>t.name===name))return runNtt(name,toRecord(args),{listPages:()=>this.connection.callTool('list_pages',{},10000)});
-            if(name===dexterSchema.name&&["status","unload","warmup"].includes(args?.action))return dexterHandle(toRecord(args));if(name===dexterSchema.name)return tabScheduler.run("virtual_input",toRecord(args),()=>dexterHandle(toRecord(args),async(n,a)=>{
+            if(dexterSchema&&name===dexterSchema.name&&["status","unload","warmup"].includes(args?.action))return dexterHandle(toRecord(args));if(dexterSchema&&name===dexterSchema.name)return tabScheduler.run("virtual_input",toRecord(args),()=>dexterHandle(toRecord(args),async(n,a)=>{
  const tool=this.findToolByName(n);
  if(!tool)throw Error("Missing Vibe tool: "+n);
  const raw=(key,params,t)=>this.connection.callTool(key,params,t);

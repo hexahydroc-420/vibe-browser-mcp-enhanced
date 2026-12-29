@@ -1,5 +1,5 @@
 // Standalone Apache-2.0 MV3 service worker for Vibe Browser MCP Enhanced.
-import { createTabLifecycle } from './vibe-tab-lifecycle.mjs';
+import { createLifecycle as createTabLifecycle } from './vibe-tab-lifecycle.mjs';
 import { createIsolatedRuntime } from './isolated-io.mjs';
 import { createRelayClient } from './relay-client.mjs';
 import { createToolDispatcher, TOOL_CATALOG, EXTENSION_REVISION } from './tools-core.mjs';
